@@ -1,0 +1,77 @@
+# Budget Submission Checker
+
+When 40 budget owners type numbers into a planning model, mistakes happen. An extra zero. A missing zero. A minus sign. The full year typed into one month. These usually get found late, in review, or not at all.
+
+Budget Submission Checker reads the submitted budget next to last year's actuals and lists the lines to fix before review. Every flag has a plain reason.
+
+## Checks
+
+- Blank key field (Error): cost center, account or period is blank
+- Budget not a number (Error): blank, or text such as `12,000` typed as a string
+- Duplicate row (Error): same cost center, account and period twice
+- Cost center not submitted (Error): an expected cost center has no rows
+- Sign flipped (Error): budget has the opposite sign to last year
+- Possible extra zero / missing zero (Error): the month is about 10 times, or about one tenth of, last year
+- Year in one month (Error): one month holds 80% or more of the line, when last year was spread out
+- Unusual change vs last year (Warning): the month is far from the normal budget-to-last-year ratio, but not near 10x or 1/10
+- Empty line (Warning): no budget where last year had spend
+- Large annual change (Info): the line moves more than 50% against last year
+
+The month checks use a robust z-score: the log of budget over last year, compared with the median of all lines, scaled by the median absolute deviation. One very wrong number does not move the median, so it stands out. Lines with no last year use the line checks only.
+
+## Install
+
+```
+pip install -e .
+```
+
+## Run the demo
+
+```
+budget-submission-checker demo --out demo_data
+```
+
+The demo builds 40 cost centers x 6 accounts x 12 months, plants 40 errors (10 of each type), runs the checks and scores the result.
+
+## Demo output
+
+`docs/demo` holds the output of `budget-submission-checker demo --out docs/demo`: `budget.csv`, `planted_errors.csv`, and `outputs/issues.csv` and `outputs/summary.md`. On this sample all 40 planted errors are caught and no clean line is flagged as an Error. All names and numbers are synthetic.
+
+## Run on your file
+
+```
+budget-submission-checker run --budget budget.csv --cost-centers expected_ccs.txt --out outputs
+```
+
+Input columns: `Cost_Center, Account, Period, Budget`, plus `Prior` (last year actual for the same month) when you have it. Most planning tools can export a sheet to this shape.
+
+`--cost-centers` is optional: a text file with one expected cost center per line.
+
+Output:
+
+- `issues.csv`: one row per issue, errors first, with the reason
+- `summary.md`: counts by check and the cost centers with most errors
+
+Exit codes: 0 when there are no Errors, 1 when there are, 2 for an input error. So it can run as a step after each submission deadline.
+
+## Known limits
+
+- Built for monthly data. The year-in-one-month rule needs 6 or more periods a line, so it does not run on quarterly data.
+- The robust z-score needs at least 10 month rows with last year values to run.
+- The limits (`z_limit`, `one_month_share`, `line_change_limit`) are starting values in `Settings` in `budget_check/core.py`. Tune them on one past cycle.
+- It finds typing errors. It does not judge whether a budget is reasonable.
+
+## Tests
+
+```
+pip install -r requirements-dev.txt
+python -m pytest -q
+```
+
+## Background
+
+The method comes from experiment 14 of the Finance AI Lab notebooks in [financeaidata](https://github.com/krishnafitech/financeaidata/tree/main/adaptive-planning), which tests it on the same kind of synthetic data in Google Colab.
+
+## License
+
+MIT

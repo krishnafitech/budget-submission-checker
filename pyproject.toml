@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "budget-submission-checker"
+version = "1.0.0"
+description = "Check a budget submission for typing errors before review"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "Krishna Singh" }]
+dependencies = ["pandas>=2.0", "numpy>=1.24"]
+
+[project.scripts]
+budget-submission-checker = "budget_check.cli:main"
+
+[tool.setuptools]
+packages = ["budget_check"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

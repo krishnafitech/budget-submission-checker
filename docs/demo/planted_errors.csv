@@ -1,0 +1,41 @@
+Cost_Center,Account,Period,Planted
+CC3024,Facilities,2027-04,Extra zero (x10)
+CC3027,Training,2027-08,Missing zero (/10)
+CC3013,Contractors,2027-08,Sign flipped
+CC3037,Contractors,2027-04,Full year in one month
+CC3001,Salaries,2027-01,Extra zero (x10)
+CC3007,Training,2027-09,Missing zero (/10)
+CC3028,Contractors,2027-01,Sign flipped
+CC3022,Contractors,2027-03,Full year in one month
+CC3031,Facilities,2027-06,Extra zero (x10)
+CC3009,Salaries,2027-10,Missing zero (/10)
+CC3013,Training,2027-03,Sign flipped
+CC3009,Training,2027-08,Full year in one month
+CC3036,Facilities,2027-12,Extra zero (x10)
+CC3022,Facilities,2027-08,Missing zero (/10)
+CC3003,Travel,2027-02,Sign flipped
+CC3038,Travel,2027-08,Full year in one month
+CC3009,Travel,2027-01,Extra zero (x10)
+CC3015,Software,2027-09,Missing zero (/10)
+CC3031,Contractors,2027-06,Sign flipped
+CC3017,Travel,2027-05,Full year in one month
+CC3008,Software,2027-08,Extra zero (x10)
+CC3005,Training,2027-07,Missing zero (/10)
+CC3035,Contractors,2027-08,Sign flipped
+CC3033,Salaries,2027-03,Full year in one month
+CC3013,Facilities,2027-05,Extra zero (x10)
+CC3008,Facilities,2027-07,Missing zero (/10)
+CC3032,Contractors,2027-03,Sign flipped
+CC3031,Salaries,2027-04,Full year in one month
+CC3006,Software,2027-04,Extra zero (x10)
+CC3016,Facilities,2027-06,Missing zero (/10)
+CC3002,Travel,2027-08,Sign flipped
+CC3037,Salaries,2027-05,Full year in one month
+CC3010,Salaries,2027-06,Extra zero (x10)
+CC3034,Training,2027-11,Missing zero (/10)
+CC3023,Salaries,2027-12,Sign flipped
+CC3040,Software,2027-06,Full year in one month
+CC3003,Software,2027-04,Extra zero (x10)
+CC3019,Facilities,2027-10,Missing zero (/10)
+CC3031,Travel,2027-06,Sign flipped
+CC3039,Software,2027-09,Full year in one month
