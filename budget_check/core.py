@@ -20,10 +20,11 @@ class Settings:
     z_limit: float = 4.0              # robust z-score on log(budget / prior) above this is flagged
     one_month_share: float = 0.8      # one month holding this share of the year is flagged
     prior_spread_share: float = 0.3   # ... only when no month held more than this share last year
-    line_change_limit: float = 0.5    # annual change vs prior above +/-50% is a Warning
+    line_change_limit: float = 0.5    # annual change vs prior above +/-50% is reported (Info)
     min_prior: float = 0.01           # prior below this is treated as no prior
     zero_band_low: float = 5.0        # flagged month at this many times the line's usual level or more ...
     zero_band_high: float = 20.0      # ... up to this many times is reported as a possible extra zero (and 1/x as a missing zero)
+    min_spread: float = 0.05          # floor for the robust spread (log units), so a file built with one flat uplift is still checked
     expected_cost_centers: list[str] = field(default_factory=list)
 
 
@@ -51,7 +52,7 @@ def check(df: pd.DataFrame, settings: Settings | None = None) -> pd.DataFrame:
     s = settings or Settings()
     df = df.copy()
     for c in KEYS:
-        df[c] = df[c].astype(str).str.strip().replace({"nan": ""})
+        df[c] = df[c].where(df[c].notna(), "").astype(str).str.strip()
     issues = []
 
     # 1. Blank keys and non-numeric budget
@@ -94,7 +95,9 @@ def check(df: pd.DataFrame, settings: Settings | None = None) -> pd.DataFrame:
         if len(m) >= 10:
             lr = np.log(m["Budget"].abs() / m["Prior"].abs())
             med = lr.median()
-            mad = (lr - med).abs().median() * 1.4826
+            # When most lines carry the same uplift the spread is near zero. A floor keeps the
+            # check running, so a x10 typo is still found in a file built with one flat uplift.
+            mad = max((lr - med).abs().median() * 1.4826, s.min_spread)
             if mad > 0:
                 z = (lr - med) / mad
                 line_key = list(zip(m["Cost_Center"], m["Account"]))
@@ -111,6 +114,10 @@ def check(df: pd.DataFrame, settings: Settings | None = None) -> pd.DataFrame:
                         name, why = "Possible extra zero", f"about {ratio:.1f}x the line's usual level ({raw:.1f}x last year)"
                     elif 1 / s.zero_band_high <= ratio <= 1 / s.zero_band_low:
                         name, why = "Possible missing zero", f"about 1/{1 / ratio:.0f} of the line's usual level ({raw:.2f}x last year)"
+                    elif abs(np.log(ratio)) <= s.z_limit * mad:
+                        # The month is in line with the line's other months: the whole line moved,
+                        # which the line check reports once as "Large annual change".
+                        continue
                     else:
                         name, why = "Unusual change vs last year", f"{raw:.2f}x last year"
                     issues.append(_issue(r, name, "Error" if name != "Unusual change vs last year" else "Warning",
@@ -119,19 +126,21 @@ def check(df: pd.DataFrame, settings: Settings | None = None) -> pd.DataFrame:
     # 5. Line level checks: whole year in one month, empty line, big annual change
     if len(ok):
         g = ok.groupby(["Cost_Center", "Account"])
-        tot = g["Budget"].sum()
+        tot = g["Budget"].sum().round(2)  # rounded so row order in the file does not change the output
         top = g["Budget"].apply(lambda x: x.abs().max())
         absum = g["Budget"].apply(lambda x: x.abs().sum())
         months = g.size()
         prior_top = prior_tot = None
         if has_prior:
-            prior_tot = g["Prior"].sum()
+            prior_tot = g["Prior"].sum().round(2)
             prior_top = g["Prior"].apply(lambda x: x.abs().max()) / g["Prior"].apply(lambda x: x.abs().sum()).replace(0, np.nan)
         for key in tot.index:
             cc, ac = key
             row = {"Cost_Center": cc, "Account": ac, "Period": "All"}
             share = top[key] / absum[key] if absum[key] else 0
-            spread_before = prior_top is None or (pd.notna(prior_top[key]) and prior_top[key] <= s.prior_spread_share)
+            # A line with no usable last year (new line, or no Prior column) has nothing to say it
+            # was lumpy before, so the check runs on it.
+            spread_before = prior_top is None or pd.isna(prior_top[key]) or prior_top[key] <= s.prior_spread_share
             if months[key] >= 6 and share >= s.one_month_share and spread_before:
                 peak = ok.loc[g.groups[key]].loc[lambda d: d["Budget"].abs().idxmax(), "Period"]
                 issues.append(_issue(row, "Year in one month", "Error",
@@ -155,7 +164,8 @@ def check(df: pd.DataFrame, settings: Settings | None = None) -> pd.DataFrame:
         out = out[~(month_ratio & pd.Series(same_line, index=out.index))]
     if len(out):
         out["_o"] = out["Severity"].map(SEVERITY_ORDER)
-        out = out.sort_values(["_o", "Cost_Center", "Account", "Period"]).drop(columns="_o").reset_index(drop=True)
+        out = (out.sort_values(["_o", "Cost_Center", "Account", "Period", "Check"], kind="stable")
+               .drop(columns="_o").reset_index(drop=True))
     return out
 
 

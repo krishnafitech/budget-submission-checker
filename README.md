@@ -13,11 +13,11 @@ Budget Submission Checker reads the submitted budget next to last year's actuals
 - Sign flipped (Error): budget has the opposite sign to last year
 - Possible extra zero / missing zero (Error): the month is about 10 times, or about one tenth of, last year
 - Year in one month (Error): one month holds 80% or more of the line, when last year was spread out
-- Unusual change vs last year (Warning): the month is far from the normal budget-to-last-year ratio, but not near 10x or 1/10
+- Unusual change vs last year (Warning): the month is far from the normal budget-to-last-year ratio and from the line's other months, but not near 10x or 1/10
 - Empty line (Warning): no budget where last year had spend
 - Large annual change (Info): the line moves more than 50% against last year
 
-The month checks use a robust z-score: the log of budget over last year, compared with the median of all lines, scaled by the median absolute deviation. One very wrong number does not move the median, so it stands out. Lines with no last year use the line checks only.
+The month checks use a robust z-score: the log of budget over last year, compared with the median of all lines, scaled by the median absolute deviation. One very wrong number does not move the median, so it stands out. Each flagged month is then compared with its own line's other months, so a line that moved as a whole (a new team, say) is reported once as a large annual change, not as 12 month flags. Lines with no last year use the line checks only.
 
 ## Install
 
@@ -58,7 +58,7 @@ Exit codes: 0 when there are no Errors, 1 when there are, 2 for an input error. 
 
 - Built for monthly data. The year-in-one-month rule needs 6 or more periods a line, so it does not run on quarterly data.
 - The robust z-score needs at least 10 month rows with last year values to run.
-- The limits (`z_limit`, `one_month_share`, `line_change_limit`, `zero_band_low`, `zero_band_high`) are starting values in `Settings` in `budget_check/core.py`. Tune them on one past cycle.
+- The limits (`z_limit`, `one_month_share`, `line_change_limit`, `zero_band_low`, `zero_band_high`, `min_spread`) are starting values in `Settings` in `budget_check/core.py`. Tune them on one past cycle.
 - It finds typing errors. It does not judge whether a budget is reasonable.
 
 ## Robustness
@@ -69,7 +69,7 @@ The single demo run shows 40 of 40. To see whether that holds, `bench/robustness
 python bench/robustness.py --seeds 100
 ```
 
-Result for 1.1.0:
+Result for 1.2.0 (the same as 1.1.0):
 
 | Extra noise | Planted | Caught | Recall | Clean lines flagged Error (of 20,000) |
 |---|---|---|---|---|
@@ -84,12 +84,28 @@ At 30% noise most of the "clean" flags are not checker mistakes: the added noise
 
 These are synthetic numbers. They show how the checks behave, not how they will do on a given company's data.
 
+## Benchmark
+
+`docs/benchmark.md` has the full report: right check and right month for each planted error type, comparison with a fixed 5x rule and a plain z-score, a test with real step changes on clean lines, and run time. Reproduce it with:
+
+```
+python bench/benchmark.py --seeds 100
+```
+
+In short: on the demo data all three methods catch the planted errors. When some clean lines have a real step change (a whole year at 3x to 8x last year), the fixed rule flags 1,593 clean lines as errors and the plain z-score 1,158, out of 20,000. The checker flags none.
+
+## Documentation
+
+`docs/guide.md` covers the input format, options, Python use, how to read the output, how the checks work and how to tune the limits.
+
 ## Tests
 
 ```
 pip install -r requirements-dev.txt
 python -m pytest -q
 ```
+
+`tests/test_check.py` covers each check. `tests/test_independent.py` was written against this README rather than the code, and covers cases the demo does not produce: a file built with one flat uplift, new lines with no last year, credit lines stored as negatives, Excel CSV files, blank keys, quarterly data, empty files, row order and step changes.
 
 ## Background
 

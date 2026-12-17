@@ -39,8 +39,8 @@ CC3037,Salaries,All,Year in one month,Error,100% of the line sits in 2027-05,744
 CC3038,Travel,All,Year in one month,Error,100% of the line sits in 2027-08,482752.99
 CC3039,Software,All,Year in one month,Error,100% of the line sits in 2027-09,2472095.36
 CC3040,Software,All,Year in one month,Error,100% of the line sits in 2027-06,1559887.92
-CC3001,Salaries,All,Large annual change,Info,+73% vs last year,3578928.5700000003
-CC3003,Software,All,Large annual change,Info,+79% vs last year,664595.4500000001
+CC3001,Salaries,All,Large annual change,Info,+73% vs last year,3578928.57
+CC3003,Software,All,Large annual change,Info,+79% vs last year,664595.45
 CC3006,Software,All,Large annual change,Info,+95% vs last year,3517918.69
 CC3008,Software,All,Large annual change,Info,+90% vs last year,2654270.61
 CC3009,Travel,All,Large annual change,Info,+69% vs last year,6484343.15
