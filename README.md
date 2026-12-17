@@ -109,7 +109,7 @@ python -m pytest -q
 
 ## Background
 
-The method comes from experiment 14 of the Finance AI Lab notebooks in [financeaidata](https://github.com/krishnafitech/financeaidata/tree/main/adaptive-planning), which tests it on the same kind of synthetic data in Google Colab.
+The method comes from an earlier notebook experiment that tested it on the same kind of synthetic data in Google Colab.
 
 ## License
 
