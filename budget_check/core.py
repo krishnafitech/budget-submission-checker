@@ -22,6 +22,8 @@ class Settings:
     prior_spread_share: float = 0.3   # ... only when no month held more than this share last year
     line_change_limit: float = 0.5    # annual change vs prior above +/-50% is a Warning
     min_prior: float = 0.01           # prior below this is treated as no prior
+    zero_band_low: float = 5.0        # flagged month at this many times the line's usual level or more ...
+    zero_band_high: float = 20.0      # ... up to this many times is reported as a possible extra zero (and 1/x as a missing zero)
     expected_cost_centers: list[str] = field(default_factory=list)
 
 
@@ -95,15 +97,22 @@ def check(df: pd.DataFrame, settings: Settings | None = None) -> pd.DataFrame:
             mad = (lr - med).abs().median() * 1.4826
             if mad > 0:
                 z = (lr - med) / mad
+                line_key = list(zip(m["Cost_Center"], m["Account"]))
                 for i in m.index[z.abs() > s.z_limit]:
                     r = m.loc[i]
-                    ratio = abs(r["Budget"] / r["Prior"])
-                    if 6 <= ratio <= 15:
-                        name, why = "Possible extra zero", f"about {ratio:.1f}x last year"
-                    elif 1 / 15 <= ratio <= 1 / 6:
-                        name, why = "Possible missing zero", f"about 1/{1 / ratio:.0f} of last year"
+                    raw = abs(r["Budget"] / r["Prior"])
+                    # Compare with the line's own normal ratio (other months), so growth on the
+                    # line does not push a x10 typo outside the band. Fall back to the file median.
+                    key = (r["Cost_Center"], r["Account"])
+                    others = lr[[k == key for k in line_key]].drop(index=i)
+                    base = float(np.exp(others.median())) if len(others) >= 3 else float(np.exp(med))
+                    ratio = raw / base
+                    if s.zero_band_low <= ratio <= s.zero_band_high:
+                        name, why = "Possible extra zero", f"about {ratio:.1f}x the line's usual level ({raw:.1f}x last year)"
+                    elif 1 / s.zero_band_high <= ratio <= 1 / s.zero_band_low:
+                        name, why = "Possible missing zero", f"about 1/{1 / ratio:.0f} of the line's usual level ({raw:.2f}x last year)"
                     else:
-                        name, why = "Unusual change vs last year", f"{ratio:.2f}x last year"
+                        name, why = "Unusual change vs last year", f"{raw:.2f}x last year"
                     issues.append(_issue(r, name, "Error" if name != "Unusual change vs last year" else "Warning",
                                          f"{why} (robust z {z[i]:.1f})", r["Budget"]))
 

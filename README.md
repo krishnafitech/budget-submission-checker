@@ -58,8 +58,31 @@ Exit codes: 0 when there are no Errors, 1 when there are, 2 for an input error. 
 
 - Built for monthly data. The year-in-one-month rule needs 6 or more periods a line, so it does not run on quarterly data.
 - The robust z-score needs at least 10 month rows with last year values to run.
-- The limits (`z_limit`, `one_month_share`, `line_change_limit`) are starting values in `Settings` in `budget_check/core.py`. Tune them on one past cycle.
+- The limits (`z_limit`, `one_month_share`, `line_change_limit`, `zero_band_low`, `zero_band_high`) are starting values in `Settings` in `budget_check/core.py`. Tune them on one past cycle.
 - It finds typing errors. It does not judge whether a budget is reasonable.
+
+## Robustness
+
+The single demo run shows 40 of 40. To see whether that holds, `bench/robustness.py` rebuilds the demo with seeds 1-100 and adds extra random noise to every budget cell (each cell multiplied by a factor around 1 with the given standard deviation).
+
+```
+python bench/robustness.py --seeds 100
+```
+
+Result for 1.1.0:
+
+| Extra noise | Planted | Caught | Recall | Clean lines flagged Error (of 20,000) |
+|---|---|---|---|---|
+| 0% | 4,000 | 4,000 | 100.0% | 0 |
+| 10% | 4,000 | 4,000 | 100.0% | 0 |
+| 20% | 4,000 | 3,979 | 99.5% | 10 |
+| 30% | 4,000 | 3,871 | 96.8% | 840 |
+
+Same runs on 1.0.0: 3,999, 3,985, 3,852 and 3,648 caught, with 0, 0, 7 and 482 clean lines flagged.
+
+At 30% noise most of the "clean" flags are not checker mistakes: the added noise itself pushes some clean cells to a fifth of their level (753 missing-zero flags) or below zero (101 sign flips). Sign flips and year-in-one-month are caught at every noise level. Remaining misses are x10 or /10 typos whose ratio lands outside 5x-20x because of the noise.
+
+These are synthetic numbers. They show how the checks behave, not how they will do on a given company's data.
 
 ## Tests
 

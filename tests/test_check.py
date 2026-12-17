@@ -96,3 +96,26 @@ def test_cli_exit_codes(tmp_path):
     pd.DataFrame({"x": [1]}).to_csv(p, index=False)
     assert main(["run", "--budget", str(p), "--out", str(tmp_path / "o")]) == 2
     assert (tmp_path / "o" / "issues.csv").exists()
+
+
+def test_extra_zero_on_a_growing_line_is_an_error():
+    # The line is budgeted 60% above last year. A x10 typo is then 16x last year, which a
+    # fixed 6x-15x band called "Unusual change" (Warning). Against the line's own level it is 10x.
+    df = _base()
+    line = (df["Cost_Center"] == "CC1") & (df["Account"] == "A2")
+    df.loc[line, "Budget"] = df.loc[line, "Prior"] * 1.6
+    i = df.index[line][4]
+    df.loc[i, "Budget"] *= 10
+    out = check(df)
+    hit = out[(out["Period"] == df.loc[i, "Period"]) & (out["Cost_Center"] == "CC1") & (out["Account"] == "A2")]
+    assert "Possible extra zero" in set(hit["Check"])
+    assert (hit.loc[hit["Check"] == "Possible extra zero", "Severity"] == "Error").all()
+
+
+def test_seed_sweep_has_no_misses_or_false_errors():
+    # Seeds 34, 115 and 168 each missed one x10 typo with the fixed 6x-15x band in 1.0.0.
+    for seed in (1, 2, 3, 34, 115, 168):
+        df, truth = make(seed=seed)
+        sc = score(check(df), truth)
+        assert sc["caught"] == sc["planted"], seed
+        assert sc["false_error_lines"] == 0, seed
