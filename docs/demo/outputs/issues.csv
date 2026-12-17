@@ -1,39 +1,39 @@
 Cost_Center,Account,Period,Check,Severity,Detail,Budget
-CC3001,Salaries,2027-01,Possible extra zero,Error,about 12.3x last year (robust z 22.7),1619887.6
+CC3001,Salaries,2027-01,Possible extra zero,Error,about 12.5x the line's usual level (12.3x last year) (robust z 22.7),1619887.6
 CC3002,Travel,2027-08,Sign flipped,Error,"Budget -329,764.37 has the opposite sign to last year 301,466.94",-329764.37
-CC3003,Software,2027-04,Possible extra zero,Error,about 10.5x last year (robust z 21.2),313841.4
+CC3003,Software,2027-04,Possible extra zero,Error,about 10.0x the line's usual level (10.5x last year) (robust z 21.2),313841.4
 CC3003,Travel,2027-02,Sign flipped,Error,"Budget -97,885.94 has the opposite sign to last year 89,069.47",-97885.94
-CC3005,Training,2027-07,Possible missing zero,Error,about 1/10 of last year (robust z -22.1),4384.85
-CC3006,Software,2027-04,Possible extra zero,Error,about 11.2x last year (robust z 21.8),1726241.0
-CC3007,Training,2027-09,Possible missing zero,Error,about 1/9 of last year (robust z -20.8),2337.65
-CC3008,Facilities,2027-07,Possible missing zero,Error,about 1/9 of last year (robust z -20.7),6666.03
-CC3008,Software,2027-08,Possible extra zero,Error,about 10.1x last year (robust z 20.9),1219598.9
-CC3009,Salaries,2027-10,Possible missing zero,Error,about 1/8 of last year (robust z -20.0),3699.05
+CC3005,Training,2027-07,Possible missing zero,Error,about 1/10 of the line's usual level (0.10x last year) (robust z -22.1),4384.85
+CC3006,Software,2027-04,Possible extra zero,Error,about 10.5x the line's usual level (11.2x last year) (robust z 21.8),1726241.0
+CC3007,Training,2027-09,Possible missing zero,Error,about 1/9 of the line's usual level (0.12x last year) (robust z -20.8),2337.65
+CC3008,Facilities,2027-07,Possible missing zero,Error,about 1/9 of the line's usual level (0.12x last year) (robust z -20.7),6666.03
+CC3008,Software,2027-08,Possible extra zero,Error,about 9.0x the line's usual level (10.1x last year) (robust z 20.9),1219598.9
+CC3009,Salaries,2027-10,Possible missing zero,Error,about 1/9 of the line's usual level (0.13x last year) (robust z -20.0),3699.05
 CC3009,Training,All,Year in one month,Error,100% of the line sits in 2027-08,1026293.95
-CC3009,Travel,2027-01,Possible extra zero,Error,about 9.9x last year (robust z 20.7),3045208.1
-CC3010,Salaries,2027-06,Possible extra zero,Error,about 10.9x last year (robust z 21.6),500995.2
+CC3009,Travel,2027-01,Possible extra zero,Error,about 10.2x the line's usual level (9.9x last year) (robust z 20.7),3045208.1
+CC3010,Salaries,2027-06,Possible extra zero,Error,about 8.8x the line's usual level (10.9x last year) (robust z 21.6),500995.2
 CC3013,Contractors,2027-08,Sign flipped,Error,"Budget -45,285.99 has the opposite sign to last year 36,668.07",-45285.99
-CC3013,Facilities,2027-05,Possible extra zero,Error,about 10.8x last year (robust z 21.5),165827.5
+CC3013,Facilities,2027-05,Possible extra zero,Error,about 9.7x the line's usual level (10.8x last year) (robust z 21.5),165827.5
 CC3013,Training,2027-03,Sign flipped,Error,"Budget -242,739.09 has the opposite sign to last year 233,553.14",-242739.09
-CC3015,Software,2027-09,Possible missing zero,Error,about 1/10 of last year (robust z -21.9),12888.04
-CC3016,Facilities,2027-06,Possible missing zero,Error,about 1/10 of last year (robust z -21.8),21966.06
+CC3015,Software,2027-09,Possible missing zero,Error,about 1/11 of the line's usual level (0.10x last year) (robust z -21.9),12888.04
+CC3016,Facilities,2027-06,Possible missing zero,Error,about 1/11 of the line's usual level (0.10x last year) (robust z -21.8),21966.06
 CC3017,Travel,All,Year in one month,Error,100% of the line sits in 2027-05,533853.62
-CC3019,Facilities,2027-10,Possible missing zero,Error,about 1/8 of last year (robust z -19.5),15724.53
+CC3019,Facilities,2027-10,Possible missing zero,Error,about 1/10 of the line's usual level (0.13x last year) (robust z -19.5),15724.53
 CC3022,Contractors,All,Year in one month,Error,100% of the line sits in 2027-03,2095339.06
-CC3022,Facilities,2027-08,Possible missing zero,Error,about 1/9 of last year (robust z -20.8),16082.6
+CC3022,Facilities,2027-08,Possible missing zero,Error,about 1/10 of the line's usual level (0.12x last year) (robust z -20.8),16082.6
 CC3023,Salaries,2027-12,Sign flipped,Error,"Budget -99,654.70 has the opposite sign to last year 78,353.88",-99654.7
-CC3024,Facilities,2027-04,Possible extra zero,Error,about 11.2x last year (robust z 21.8),1507066.3
-CC3027,Training,2027-08,Possible missing zero,Error,about 1/11 of last year (robust z -23.2),11971.77
+CC3024,Facilities,2027-04,Possible extra zero,Error,about 9.7x the line's usual level (11.2x last year) (robust z 21.8),1507066.3
+CC3027,Training,2027-08,Possible missing zero,Error,about 1/12 of the line's usual level (0.09x last year) (robust z -23.2),11971.77
 CC3028,Contractors,2027-01,Sign flipped,Error,"Budget -258,962.45 has the opposite sign to last year 249,786.33",-258962.45
 CC3031,Contractors,2027-06,Sign flipped,Error,"Budget -519,408.33 has the opposite sign to last year 416,256.29",-519408.33
-CC3031,Facilities,2027-06,Possible extra zero,Error,about 9.8x last year (robust z 20.6),1103836.5
+CC3031,Facilities,2027-06,Possible extra zero,Error,about 8.7x the line's usual level (9.8x last year) (robust z 20.6),1103836.5
 CC3031,Salaries,All,Year in one month,Error,100% of the line sits in 2027-04,514718.59
 CC3031,Travel,2027-06,Sign flipped,Error,"Budget -178,136.81 has the opposite sign to last year 150,770.68",-178136.81
 CC3032,Contractors,2027-03,Sign flipped,Error,"Budget -123,509.32 has the opposite sign to last year 126,224.24",-123509.32
 CC3033,Salaries,All,Year in one month,Error,100% of the line sits in 2027-03,2771564.45
-CC3034,Training,2027-11,Possible missing zero,Error,about 1/10 of last year (robust z -21.8),17850.2
+CC3034,Training,2027-11,Possible missing zero,Error,about 1/10 of the line's usual level (0.10x last year) (robust z -21.8),17850.2
 CC3035,Contractors,2027-08,Sign flipped,Error,"Budget -50,159.70 has the opposite sign to last year 43,106.30",-50159.7
-CC3036,Facilities,2027-12,Possible extra zero,Error,about 11.9x last year (robust z 22.4),1586948.6
+CC3036,Facilities,2027-12,Possible extra zero,Error,about 11.8x the line's usual level (11.9x last year) (robust z 22.4),1586948.6
 CC3037,Contractors,All,Year in one month,Error,100% of the line sits in 2027-04,538917.9
 CC3037,Salaries,All,Year in one month,Error,100% of the line sits in 2027-05,744012.49
 CC3038,Travel,All,Year in one month,Error,100% of the line sits in 2027-08,482752.99
