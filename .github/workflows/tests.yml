@@ -25,3 +25,5 @@ jobs:
         run: |
           budget-submission-checker demo --out demo_check
           diff -r demo_check docs/demo
+      - name: Benchmark script runs
+        run: python bench/benchmark.py --seeds 3 --out bench_check.md
