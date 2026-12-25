@@ -22,8 +22,9 @@ def main(argv: list[str] | None = None) -> int:
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     r = sub.add_parser("run", help="check a budget file")
-    r.add_argument("--budget", required=True, help="CSV with Cost_Center, Account, Period, Budget and optional Prior")
+    r.add_argument("--budget", required=True, help="CSV with Cost_Center, Account, Period, Budget and optional Prior and Comment")
     r.add_argument("--cost-centers", help="optional text file, one expected cost center per line")
+    r.add_argument("--comment-words", help="optional text file, one word per line, used in place of the built-in list for the Comment column")
     r.add_argument("--out", default="outputs")
     r.add_argument("--z-limit", type=float, default=Settings.z_limit)
 
@@ -36,6 +37,8 @@ def main(argv: list[str] | None = None) -> int:
             s = Settings(z_limit=a.z_limit)
             if a.cost_centers:
                 s.expected_cost_centers = [x.strip() for x in Path(a.cost_centers).read_text().splitlines() if x.strip()]
+            if a.comment_words:
+                s.change_words = tuple(x.strip() for x in Path(a.comment_words).read_text(encoding="utf-8").splitlines() if x.strip())
             df = load(a.budget)
             issues = check(df, s)
             print(_write(issues, len(df), Path(a.out)))

@@ -17,6 +17,21 @@ KEYS = ["Cost_Center", "Account", "Period"]
 MONTH_RATIO = ["Possible extra zero", "Possible missing zero", "Possible swapped digits", "Unusual change vs last year"]
 LINE_ERRORS = ["Year in one month", "Possible months shifted", "Possible wrong unit", "Same numbers as another line"]
 
+# Errors that can also be a real change. A comment that gives a reason turns them into a question (Warning).
+# A flipped sign, swapped digits, another unit or a copied line stays an Error whatever the comment says.
+CAN_BE_REAL = ["Possible extra zero", "Possible missing zero", "Year in one month", "Possible months shifted"]
+
+# Beginnings of words that people use when an amount has really changed.
+CHANGE_WORDS = ("one-time", "one time", "one-off", "one off", "new", "start", "begin", "open", "launch", "join", "hire", "hiring",
+                "end", "close", "closing", "stop", "expire", "cancel", "contract", "renew", "price", "rate", "increase", "reduc",
+                "lower", "cut", "saving", "move", "moving", "transfer", "reclass", "project", "event", "conference", "migration",
+                "replace", "upgrade", "repair", "legal", "settlement", "audit", "annual", "yearly", "prepaid", "bonus", "severance")
+# These two need a reason that fits: a yearly payment, or a later start. "Price increase" does not explain an empty January.
+FITTING_WORDS = {"Year in one month": ("annual", "yearly", "once a year", "prepaid", "upfront", "one payment", "one invoice", "one-time", "one-off"),
+                 "Possible months shifted": ("start", "begin", "open", "launch", "join", "later", "from february", "from feb")}
+# "new numbers" or "no new project" say nothing about a real change.
+NO_REASON = re.compile(r"\b(?:no|not|without)\s+(?:\w+\s+)?[\w-]+|\bnew\s+(?:version|numbers?|figures?|file|budget|forecast|input|upload)\b")
+
 # Periods that sort in time order as text: 2027-01, 2027/01, 202701, 01, P01. Names such as Jan-27 do not.
 SORTABLE_PERIOD = re.compile(r"(\d{4}\D?\d{2}|\D?\d{2})")
 
@@ -38,6 +53,8 @@ class Settings:
     unit_factors: tuple = (100.0, 1000.0)  # a whole line this many times too small or too large is in another unit
     unit_tolerance: float = 2.5       # ... give or take this factor
     copy_margin: float = 0.2          # of two lines with the same numbers, the one that fits last year worse by this much is the copy
+    exact_ten: float = 0.05           # within this share of exactly 10x or 1/10, a comment does not turn the Error into a Warning
+    change_words: tuple = CHANGE_WORDS  # a comment with a word that begins like this is taken as a reason
     expected_cost_centers: list[str] = field(default_factory=list)
 
 
@@ -59,6 +76,33 @@ def load(path) -> pd.DataFrame:
     if missing:
         raise ValueError(f"Input is missing columns: {', '.join(missing)}")
     return df
+
+
+def gives_a_reason(comment: str, words: tuple = CHANGE_WORDS) -> bool:
+    """Does the comment name a real change? 'one-time migration' does, 'as discussed' does not."""
+    text = NO_REASON.sub(" ", comment.lower())
+    return bool(words) and re.search(r"\b(?:" + "|".join(re.escape(w.lower()) for w in words) + ")", text) is not None
+
+
+def _read_comments(out: pd.DataFrame, ok: pd.DataFrame, exact: set, s: Settings) -> pd.DataFrame:
+    """Turns an Error that can be a real change into a Warning when the comment gives a reason. Nothing is dropped."""
+    notes = ok[ok["Comment"].notna()]
+    notes = notes.assign(Comment=notes["Comment"].astype(str).str.strip())
+    by_month, by_line = {}, {}
+    for c, a, p, text in notes.sort_values("Period")[["Cost_Center", "Account", "Period", "Comment"]].itertuples(index=False):
+        by_month[c, a, p] = [text]
+        by_line.setdefault((c, a), {})[text] = None   # each comment of the line once, in order of the months
+    for i in out.index[(out["Severity"] == "Error") & out["Check"].isin(CAN_BE_REAL)]:
+        c, a, p = out.loc[i, ["Cost_Center", "Account", "Period"]]
+        if (c, a, p) in exact:
+            continue
+        words = FITTING_WORDS.get(out.loc[i, "Check"], s.change_words)
+        said = by_line.get((c, a), {}) if p == "All" else by_month.get((c, a, p), [])   # a comment on March explains March only
+        text = next((x for x in said if gives_a_reason(x, words)), None)
+        if text:
+            out.loc[i, "Severity"] = "Warning"
+            out.loc[i, "Detail"] += f". Comment: {text}"
+    return out
 
 
 def _swapped_back(value: float) -> list[float]:
@@ -132,6 +176,7 @@ def check(df: pd.DataFrame, settings: Settings | None = None) -> pd.DataFrame:
     if has_prior:
         ok = ok.assign(Prior=pd.to_numeric(ok["Prior"], errors="coerce"))
 
+    exact: set[tuple] = set()         # months almost exactly 10x or 1/10 of the line's level
     misfit: dict[tuple, float] = {}   # how far a line is from last year, for the copy check
     # 4. Month level checks against last year
     if has_prior and len(ok):
@@ -199,6 +244,8 @@ def check(df: pd.DataFrame, settings: Settings | None = None) -> pd.DataFrame:
                         continue
                     else:
                         name, why = "Unusual change vs last year", f"{raw:.2f}x last year"
+                    if abs(abs(np.log10(ratio)) - 1) <= np.log10(1 + s.exact_ten):
+                        exact.add((r["Cost_Center"], r["Account"], r["Period"]))
                     issues.append(_issue(r, name, "Error" if name != "Unusual change vs last year" else "Warning",
                                          f"{why} (robust z {z[i]:.1f})", r["Budget"]))
 
@@ -250,6 +297,8 @@ def check(df: pd.DataFrame, settings: Settings | None = None) -> pd.DataFrame:
                      & (out["Severity"] == "Error")])
     out = out[~(out["Check"].isin(MONTH_RATIO) & keys.isin(explained))
               & ~((out["Check"] == "Large annual change") & keys.isin(moved))]
+    if "Comment" in ok.columns and len(out):
+        out = _read_comments(out.copy(), ok, exact, s)
     if len(out):
         out["_o"] = out["Severity"].map(SEVERITY_ORDER)
         out = (out.sort_values(["_o", "Cost_Center", "Account", "Period", "Check"], kind="stable")

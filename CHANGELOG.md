@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.4.0 (25 Dec 2026)
+
+- New: an optional `Comment` column. When the comment gives a reason, an extra zero, a missing zero, a year in one month or a shifted line is a Warning and not an Error, and the comment is shown in the reason. Files without the column give the same result as before.
+- A comment counts for its own month. For checks on the whole line, any comment of the line counts. A year in one month needs a word such as "yearly", a shifted line a word such as "starts".
+- A month at almost exactly 10x or 1/10 (within 5%) stays an Error. So do flipped signs, swapped digits, wrong units and copied lines.
+- New option `--comment-words` and settings `change_words` and `exact_ten`.
+- On the public benchmark F1 goes from 0.778 to 0.822, with 14.8 false flags for each file in place of 22.1. With 30% of the typing errors carrying a good reason it is 0.798.
+- Note for schedulers: a file whose flags are all explained now ends with exit code 0.
+
 ## 1.3.0 (25 Dec 2026)
 
 - New check: Possible swapped digits (Error). A month that does not fit its line, and does when two neighbouring digits change places. It uses the usual movement of the account, so a noisy account needs a larger jump.

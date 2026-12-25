@@ -13,6 +13,7 @@ One CSV, one row per cost center, account and month.
 | Period | Yes | Month, for example `2027-01`. Read as text. |
 | Budget | Yes | Submitted amount. A plain number, no thousands separators. |
 | Prior | No | Last year's actual for the same cost center, account and month. |
+| Comment | No | What the budget owner wrote. For a comment on the whole line, repeat it on each month. |
 
 Notes:
 
@@ -31,6 +32,7 @@ budget-submission-checker run --budget budget.csv --out outputs
 Options:
 
 - `--cost-centers expected_ccs.txt`: text file with one expected cost center per line. Blank lines are skipped. Any cost center in the list with no rows is an Error.
+- `--comment-words words.txt`: your own words for the Comment column, one per line, in place of the built-in English list. A word matches the beginning of a word in the comment.
 - `--z-limit 4`: the robust z-score limit for month checks. Lower finds more, higher finds less.
 
 From Python:
@@ -60,6 +62,7 @@ How to use the severities:
 
 - Error: almost always a typing mistake. Send back to the budget owner before review.
 - Warning: a month far from normal that does not look like a typo. Ask the owner.
+- Warning with a comment: it looks like a typing mistake, and the owner gave a reason. Read the comment and decide.
 - Info: a line that moved more than 50% against last year. Useful for the reviewer, not a mistake by itself.
 
 `summary.md` has the counts by check and the cost centers with the most errors.
@@ -102,6 +105,8 @@ All limits are in `Settings` in `budget_check/core.py`:
 | swap_limit, swap_fit | 5.0, 1.0 | How far off a month must be, and how well the swapped number must fit |
 | unit_factors, unit_tolerance | (100, 1000), 2.5 | Which factors count as another unit, and how close |
 | copy_margin | 0.2 | How much worse than its twin a copied line must fit last year |
+| change_words | English list | Words that make a comment a reason |
+| exact_ten | 0.05 | How close to exactly 10x or 1/10 a month must be to stay an Error whatever the comment says |
 | one_month_share | 0.8 | Share of the year in one month that is flagged |
 | prior_spread_share | 0.3 | Last year's largest month share below which year-in-one-month runs |
 | line_change_limit | 0.5 | Annual change that is reported as Info |
