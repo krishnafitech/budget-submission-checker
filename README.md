@@ -21,6 +21,8 @@ Budget Submission Checker reads the submitted budget next to last year's actuals
 - Empty line (Warning): no budget where last year had spend
 - Large annual change (Info): the line moves more than 50% against last year
 
+When the file has a `Comment` column, the checker reads it. An extra zero, a missing zero, a year in one month or a shifted line becomes a Warning when the comment gives a reason, such as "one-time migration". The reason is shown next to the flag, and nothing is removed from the list. A month at almost exactly ten times its usual level stays an Error, and so do flipped signs, swapped digits, wrong units and copied lines.
+
 The month checks use a robust z-score: the log of budget over last year, compared with the median of all lines, scaled by the median absolute deviation. One very wrong number does not move the median, so it stands out. Each flagged month is then compared with its own line's other months, so a line that moved as a whole (a new team, say) is reported once as a large annual change, not as 12 month flags. Lines with no last year use the line checks only.
 
 ## Install
@@ -47,7 +49,7 @@ The demo builds 40 cost centers x 6 accounts x 12 months, plants 40 errors (10 o
 budget-submission-checker run --budget budget.csv --cost-centers expected_ccs.txt --out outputs
 ```
 
-Input columns: `Cost_Center, Account, Period, Budget`, plus `Prior` (last year actual for the same month) when you have it. Most planning tools can export a sheet to this shape.
+Input columns: `Cost_Center, Account, Period, Budget`, plus `Prior` (last year actual for the same month) and `Comment` (what the budget owner wrote) when you have them. Most planning tools can export a sheet to this shape.
 
 `--cost-centers` is optional: a text file with one expected cost center per line.
 
@@ -67,7 +69,9 @@ Exit codes: 0 when there are no Errors, 1 when there are, 2 for an input error. 
 - A budget that really starts one month later on a running line looks the same as a shifted line.
 - A swap that changes the month by little is not found. The month then looks like normal movement.
 - A pasted line is found only while the line it came from is unchanged in the file.
-- A real one-time cost of five to twenty times the usual month looks like an extra zero and is flagged as one.
+- A real one-time cost of five to twenty times the usual month looks like an extra zero and is flagged as one, unless a comment explains it.
+- The comments are matched with a list of English words, not understood. Give your own list with `--comment-words words.txt`, one word per line.
+- A typing error with a good reason in the comment can become a Warning. So read the Warnings that show a comment.
 - It finds typing errors. It does not judge whether a budget is reasonable.
 
 ## Robustness
@@ -78,7 +82,7 @@ The single demo run shows 40 of 40. To see whether that holds, `bench/robustness
 python bench/robustness.py --seeds 100
 ```
 
-Result for 1.3.0:
+Result for 1.4.0 (the same as 1.3.0, this data has no comments):
 
 | Extra noise | Planted | Caught | Recall | Clean lines flagged Error (of 20,000) |
 |---|---|---|---|---|
@@ -87,7 +91,7 @@ Result for 1.3.0:
 | 20% | 4,000 | 3,979 | 99.5% | 37 |
 | 30% | 4,000 | 3,874 | 96.9% | 891 |
 
-1.2.0 flagged 0, 0, 10 and 840 clean lines in the same runs. The added flags of 1.3.0 are mostly swapped digits: with more noise, a swap fits by chance more often.
+1.2.0 flagged 0, 0, 10 and 840 clean lines in the same runs. The added flags since 1.3.0 are mostly swapped digits: with more noise, a swap fits by chance more often.
 
 Same runs on 1.0.0: 3,999, 3,985, 3,852 and 3,648 caught, with 0, 0, 7 and 482 clean lines flagged.
 
@@ -113,14 +117,23 @@ The demo has four kinds of mistakes and quiet data. The [budget error benchmark]
 |---|---|---|---|
 | 1.2.0 | 0.542 | 51% | 21.7 |
 | 1.3.0 | 0.778 | 87% | 22.1 |
+| 1.4.0, reads the comments | 0.822 | 87% | 14.8 |
 
 ```
 python bench/budget_errors.py --lab ../browser-lab-runner
 ```
 
-Found by kind in 1.3.0: sign flipped, year in one month and months shifted 100%, typed in lakh 99%, extra and missing zero 96%, line pasted twice 64%, digits swapped 42%. More than half of the false flags are one-time costs that are taken for an extra zero.
+Found by kind in 1.4.0: sign flipped, year in one month and months shifted 100%, typed in lakh 99%, extra and missing zero 96%, line pasted twice 64%, digits swapped 42%. Of the one-time costs, 35% are still taken for an extra zero, down from 77% in 1.3.0.
 
-The benchmark data was written by the author of this checker, and the four checks were added after its first result. The limits were chosen on its practice files and on other seeds of the demo. The test files were scored once for each version.
+In the benchmark no typing error has a good reason in its comment, which is kinder than real life. So I tried two changes on the same files:
+
+| Change | F1 | Errors found | False flags for each file |
+|---|---|---|---|
+| No comments (`--no-comments`) | 0.778 | 87% | 22.1 |
+| Other sentences in the comments (`--other-words`) | 0.803 | 86% | 17.5 |
+| 30% of the typing errors have a good reason (`--reasons 0.3`) | 0.798 | 83% | 14.8 |
+
+The benchmark data was written by the author of this checker, and the four checks and the comments were added after its first result. The limits were chosen on its practice files and on other seeds of the demo. The test files were scored once for each version.
 
 ## Documentation
 
@@ -133,7 +146,7 @@ pip install -r requirements-dev.txt
 python -m pytest -q
 ```
 
-`tests/test_check.py` covers the first checks and `tests/test_line_mistakes.py` the four of 1.3.0, with cases that must not be flagged. `tests/test_independent.py` was written against this README rather than the code, and covers cases the demo does not produce: a file built with one flat uplift, new lines with no last year, credit lines stored as negatives, Excel CSV files, blank keys, quarterly data, empty files, row order and step changes.
+`tests/test_check.py` covers the first checks and `tests/test_line_mistakes.py` the four of 1.3.0, with cases that must not be flagged. `tests/test_comments.py` covers the comments. `tests/test_independent.py` was written against this README rather than the code, and covers cases the demo does not produce: a file built with one flat uplift, new lines with no last year, credit lines stored as negatives, Excel CSV files, blank keys, quarterly data, empty files, row order and step changes.
 
 ## Background
 

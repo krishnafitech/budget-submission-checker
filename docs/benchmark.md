@@ -1,6 +1,6 @@
 # Benchmark report
 
-Version 1.3.0. Seeds 1-100. Each seed builds 40 cost centers x 6 accounts x 12 months (240 lines, 2,880 rows) and plants 40 errors, 10 of each type, on 40 different lines. That gives 4,000 planted errors and 20,000 clean lines in total.
+Version 1.4.0. Seeds 1-100. Each seed builds 40 cost centers x 6 accounts x 12 months (240 lines, 2,880 rows) and plants 40 errors, 10 of each type, on 40 different lines. That gives 4,000 planted errors and 20,000 clean lines in total.
 
 All data is synthetic. These figures show how the checks behave on known errors. They do not predict results on a given company's data.
 
@@ -64,8 +64,8 @@ Best of three runs of `check()` on one machine (Python 3.13.18, pandas 3.0.5, nu
 | Rows | Seconds |
 |---|---|
 | 2,880 | 0.11 |
-| 72,000 | 1.97 |
-| 144,000 | 3.97 |
+| 72,000 | 1.96 |
+| 144,000 | 3.93 |
 
 ## 5. Cases covered by tests
 
