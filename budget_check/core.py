@@ -5,12 +5,20 @@ when available, last year's actual for the same month.
 """
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 
 import numpy as np
 import pandas as pd
 
 KEYS = ["Cost_Center", "Account", "Period"]
+
+# Checks on a single month against last year. When a line-level error explains the whole line, these are left out.
+MONTH_RATIO = ["Possible extra zero", "Possible missing zero", "Possible swapped digits", "Unusual change vs last year"]
+LINE_ERRORS = ["Year in one month", "Possible months shifted", "Possible wrong unit", "Same numbers as another line"]
+
+# Periods that sort in time order as text: 2027-01, 2027/01, 202701, 01, P01. Names such as Jan-27 do not.
+SORTABLE_PERIOD = re.compile(r"(\d{4}\D?\d{2}|\D?\d{2})")
 
 SEVERITY_ORDER = {"Error": 0, "Warning": 1, "Info": 2}
 
@@ -25,6 +33,11 @@ class Settings:
     zero_band_low: float = 5.0        # flagged month at this many times the line's usual level or more ...
     zero_band_high: float = 20.0      # ... up to this many times is reported as a possible extra zero (and 1/x as a missing zero)
     min_spread: float = 0.05          # floor for the robust spread (log units), so a file built with one flat uplift is still checked
+    swap_limit: float = 5.0           # a month this many spreads of its account away from the line's level can be swapped digits ...
+    swap_fit: float = 1.0             # ... when swapping two digits back brings it within this many spreads
+    unit_factors: tuple = (100.0, 1000.0)  # a whole line this many times too small or too large is in another unit
+    unit_tolerance: float = 2.5       # ... give or take this factor
+    copy_margin: float = 0.2          # of two lines with the same numbers, the one that fits last year worse by this much is the copy
     expected_cost_centers: list[str] = field(default_factory=list)
 
 
@@ -46,6 +59,41 @@ def load(path) -> pd.DataFrame:
     if missing:
         raise ValueError(f"Input is missing columns: {', '.join(missing)}")
     return df
+
+
+def _swapped_back(value: float) -> list[float]:
+    """The value with each pair of neighbouring digits (before the decimal point) the other way round."""
+    whole = int(abs(value))
+    text, rest = str(whole), abs(value) - whole
+    return [int(text[:i] + text[i + 1] + text[i] + text[i + 2:]) + rest
+            for i in range(len(text) - 1) if text[i] != text[i + 1] and not (i == 0 and text[1] == "0")]
+
+
+def _copies(ok: pd.DataFrame, misfit: dict, s: Settings) -> list[dict]:
+    """Lines whose months are all the same as those of another line."""
+    same: dict[tuple, list[tuple]] = {}
+    for key, g in ok.sort_values("Period").groupby(["Cost_Center", "Account"]):
+        if (g["Budget"] != 0).sum() >= 6:
+            same.setdefault(tuple(zip(g["Period"], g["Budget"])), []).append(key)
+    issues = []
+    for months, keys in same.items():
+        if len(keys) < 2:
+            continue
+        total = round(sum(v for _, v in months), 2)
+        known = {k: misfit[k] for k in keys if k in misfit}
+        best = min(known, key=lambda k: (known[k], k)) if known else None
+        for key in keys:
+            row = {"Cost_Center": key[0], "Account": key[1], "Period": "All"}
+            if best is not None and key in known:
+                # Two lines can be equal for a good reason (a shared rate). Then both fit last year.
+                if known[key] - known[best] > s.copy_margin:
+                    issues.append(_issue(row, "Same numbers as another line", "Error",
+                                         f"All months are equal to {best[0]} {best[1]}, and they do not fit last year of this line", total))
+            elif key != keys[0] and len({v for _, v in months}) > 2:
+                # No last year to say which one is right. Flat lines are often equal, so they are left out.
+                issues.append(_issue(row, "Same numbers as another line", "Warning",
+                                     f"All months are equal to {keys[0][0]} {keys[0][1]}", total))
+    return issues
 
 
 def check(df: pd.DataFrame, settings: Settings | None = None) -> pd.DataFrame:
@@ -84,6 +132,7 @@ def check(df: pd.DataFrame, settings: Settings | None = None) -> pd.DataFrame:
     if has_prior:
         ok = ok.assign(Prior=pd.to_numeric(ok["Prior"], errors="coerce"))
 
+    misfit: dict[tuple, float] = {}   # how far a line is from last year, for the copy check
     # 4. Month level checks against last year
     if has_prior and len(ok):
         m = ok[ok["Prior"].abs() >= s.min_prior].copy()
@@ -100,14 +149,44 @@ def check(df: pd.DataFrame, settings: Settings | None = None) -> pd.DataFrame:
             mad = max((lr - med).abs().median() * 1.4826, s.min_spread)
             if mad > 0:
                 z = (lr - med) / mad
-                line_key = list(zip(m["Cost_Center"], m["Account"]))
-                for i in m.index[z.abs() > s.z_limit]:
+                same_line = lr.groupby([m["Cost_Center"], m["Account"]])
+                members = same_line.groups
+                months, middle = same_line.transform("size"), same_line.transform("median")
+                # How far months of an account usually are from their own line. Rent hardly moves, training does.
+                away = (lr - middle).abs()
+                wide = (away.groupby(m["Account"]).transform("median") * 1.4826).clip(lower=s.min_spread)
+                level, long = same_line.median(), same_line.size() >= 6
+                misfit = (away.groupby([m["Cost_Center"], m["Account"]]).mean() + (level - med).abs())[long].to_dict()
+
+                # A whole line about 100 or 1,000 times too small or too large was typed in another unit.
+                for k, off in (level - med)[long].items():
+                    for f in s.unit_factors:
+                        if abs(abs(off) - np.log(f)) <= np.log(s.unit_tolerance):
+                            much = f"1/{f:,.0f} of" if off < 0 else f"{f:,.0f} times"
+                            issues.append(_issue({"Cost_Center": k[0], "Account": k[1], "Period": "All"}, "Possible wrong unit", "Error",
+                                                 f"The whole line is about {much} its usual level",
+                                                 round(float(m.loc[members[k], "Budget"].sum()), 2)))
+                            break
+
+                # Two digits the wrong way round: the month is off, and swapping them back makes it fit.
+                swapped = set()
+                for i in lr.index[(months >= 6) & (away > s.swap_limit * wide)]:
+                    r = m.loc[i]
+                    usual = float(lr[members[(r["Cost_Center"], r["Account"])]].drop(index=i).median())
+                    fits = [b for b in _swapped_back(r["Budget"]) if b and
+                            abs(np.log(b / abs(r["Prior"])) - usual) <= s.swap_fit * wide[i]]
+                    if fits:
+                        best = min(fits, key=lambda b: abs(np.log(b / abs(r["Prior"])) - usual))
+                        swapped.add(i)
+                        issues.append(_issue(r, "Possible swapped digits", "Error",
+                                             f"{abs(r['Budget']):,.2f} does not fit the line, {best:,.2f} does", r["Budget"]))
+                for i in m.index[(z.abs() > s.z_limit) & ~m.index.isin(swapped)]:
                     r = m.loc[i]
                     raw = abs(r["Budget"] / r["Prior"])
                     # Compare with the line's own normal ratio (other months), so growth on the
                     # line does not push a x10 typo outside the band. Fall back to the file median.
                     key = (r["Cost_Center"], r["Account"])
-                    others = lr[[k == key for k in line_key]].drop(index=i)
+                    others = lr[members[key]].drop(index=i)
                     base = float(np.exp(others.median())) if len(others) >= 3 else float(np.exp(med))
                     ratio = raw / base
                     if s.zero_band_low <= ratio <= s.zero_band_high:
@@ -123,8 +202,16 @@ def check(df: pd.DataFrame, settings: Settings | None = None) -> pd.DataFrame:
                     issues.append(_issue(r, name, "Error" if name != "Unusual change vs last year" else "Warning",
                                          f"{why} (robust z {z[i]:.1f})", r["Budget"]))
 
-    # 5. Line level checks: whole year in one month, empty line, big annual change
+    # 5. Line level checks: same numbers twice, all months one month late, whole year in one month, empty line, big annual change
     if len(ok):
+        issues += _copies(ok, misfit, s)
+        if has_prior and all(SORTABLE_PERIOD.fullmatch(p) for p in ok["Period"].unique()):
+            for (cc, ac), x in ok.sort_values("Period").groupby(["Cost_Center", "Account"]):
+                now, before = x["Budget"].to_numpy(), x["Prior"].abs().to_numpy()
+                if len(x) >= 6 and now[0] == 0 and (now[1:] != 0).all() and (before >= s.min_prior).all():
+                    issues.append(_issue({"Cost_Center": cc, "Account": ac, "Period": "All"}, "Possible months shifted", "Error",
+                                         f"{x['Period'].iloc[0]} is empty and all later months are filled, last year had every month",
+                                         round(float(now.sum()), 2)))
         g = ok.groupby(["Cost_Center", "Account"])
         tot = g["Budget"].sum().round(2)  # rounded so row order in the file does not change the output
         top = g["Budget"].apply(lambda x: x.abs().max())
@@ -156,12 +243,13 @@ def check(df: pd.DataFrame, settings: Settings | None = None) -> pd.DataFrame:
                                              f"{chg:+.0%} vs last year", tot[key]))
 
     out = pd.DataFrame(issues, columns=["Cost_Center", "Account", "Period", "Check", "Severity", "Detail", "Budget"])
-    # A line with the whole year in one month also shows a big month ratio. Report it once.
-    one = set(map(tuple, out.loc[out["Check"] == "Year in one month", ["Cost_Center", "Account"]].values))
-    if one:
-        month_ratio = out["Check"].isin(["Possible extra zero", "Possible missing zero", "Unusual change vs last year"])
-        same_line = [(a, b) in one for a, b in zip(out["Cost_Center"], out["Account"])]
-        out = out[~(month_ratio & pd.Series(same_line, index=out.index))]
+    # A line-level error also shows up in single months and in the annual change. Report it once.
+    keys = pd.Series(list(zip(out["Cost_Center"], out["Account"])), index=out.index, dtype=object)
+    explained = set(keys[out["Check"].isin(LINE_ERRORS) & (out["Severity"] == "Error")])
+    moved = set(keys[out["Check"].isin(["Possible wrong unit", "Same numbers as another line"])
+                     & (out["Severity"] == "Error")])
+    out = out[~(out["Check"].isin(MONTH_RATIO) & keys.isin(explained))
+              & ~((out["Check"] == "Large annual change") & keys.isin(moved))]
     if len(out):
         out["_o"] = out["Severity"].map(SEVERITY_ORDER)
         out = (out.sort_values(["_o", "Cost_Center", "Account", "Period", "Check"], kind="stable")

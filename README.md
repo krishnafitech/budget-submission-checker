@@ -1,6 +1,6 @@
 # Budget Submission Checker
 
-When 40 budget owners type numbers into a planning model, mistakes happen. An extra zero. A missing zero. A minus sign. The full year typed into one month. These usually get found late, in review, or not at all.
+When 40 budget owners type numbers into a planning model, mistakes happen. An extra zero. A missing zero. A minus sign. The full year typed into one month. Two digits the wrong way round. These usually get found late, in review, or not at all.
 
 Budget Submission Checker reads the submitted budget next to last year's actuals and lists the lines to fix before review. Every flag has a plain reason.
 
@@ -13,6 +13,10 @@ Budget Submission Checker reads the submitted budget next to last year's actuals
 - Sign flipped (Error): budget has the opposite sign to last year
 - Possible extra zero / missing zero (Error): the month is about 10 times, or about one tenth of, last year
 - Year in one month (Error): one month holds 80% or more of the line, when last year was spread out
+- Possible swapped digits (Error): the month does not fit its line, and it does when two neighbouring digits change places (31,500 for 13,500)
+- Possible months shifted (Error): the first month is empty and all later months are filled, when last year had every month
+- Possible wrong unit (Error): the whole line is about 100 or 1,000 times too small or too large, for example typed in lakh
+- Same numbers as another line (Error): all months are equal to another line that fits its own last year, and this one does not. Without last year it is a Warning
 - Unusual change vs last year (Warning): the month is far from the normal budget-to-last-year ratio and from the line's other months, but not near 10x or 1/10
 - Empty line (Warning): no budget where last year had spend
 - Large annual change (Info): the line moves more than 50% against last year
@@ -59,6 +63,11 @@ Exit codes: 0 when there are no Errors, 1 when there are, 2 for an input error. 
 - Built for monthly data. The year-in-one-month rule needs 6 or more periods a line, so it does not run on quarterly data.
 - The robust z-score needs at least 10 month rows with last year values to run.
 - The limits (`z_limit`, `one_month_share`, `line_change_limit`, `zero_band_low`, `zero_band_high`, `min_spread`) are starting values in `Settings` in `budget_check/core.py`. Tune them on one past cycle.
+- The months-shifted check needs periods that sort as text, such as `2027-01` or `202701`. With names such as `Jan` it does not run.
+- A budget that really starts one month later on a running line looks the same as a shifted line.
+- A swap that changes the month by little is not found. The month then looks like normal movement.
+- A pasted line is found only while the line it came from is unchanged in the file.
+- A real one-time cost of five to twenty times the usual month looks like an extra zero and is flagged as one.
 - It finds typing errors. It does not judge whether a budget is reasonable.
 
 ## Robustness
@@ -69,14 +78,16 @@ The single demo run shows 40 of 40. To see whether that holds, `bench/robustness
 python bench/robustness.py --seeds 100
 ```
 
-Result for 1.2.0 (the same as 1.1.0):
+Result for 1.3.0:
 
 | Extra noise | Planted | Caught | Recall | Clean lines flagged Error (of 20,000) |
 |---|---|---|---|---|
 | 0% | 4,000 | 4,000 | 100.0% | 0 |
-| 10% | 4,000 | 4,000 | 100.0% | 0 |
-| 20% | 4,000 | 3,979 | 99.5% | 10 |
-| 30% | 4,000 | 3,871 | 96.8% | 840 |
+| 10% | 4,000 | 4,000 | 100.0% | 2 |
+| 20% | 4,000 | 3,979 | 99.5% | 37 |
+| 30% | 4,000 | 3,874 | 96.9% | 891 |
+
+1.2.0 flagged 0, 0, 10 and 840 clean lines in the same runs. The added flags of 1.3.0 are mostly swapped digits: with more noise, a swap fits by chance more often.
 
 Same runs on 1.0.0: 3,999, 3,985, 3,852 and 3,648 caught, with 0, 0, 7 and 482 clean lines flagged.
 
@@ -94,6 +105,23 @@ python bench/benchmark.py --seeds 100
 
 In short: on the demo data all three methods catch the planted errors. When some clean lines have a real step change (a whole year at 3x to 8x last year), the fixed rule flags 1,593 clean lines as errors and the plain z-score 1,158, out of 20,000. The checker flags none.
 
+## A harder test
+
+The demo has four kinds of mistakes and quiet data. The [budget error benchmark](https://github.com/krishnafitech/browser-lab-runner/tree/main/benchmarks/budget_errors) has eight kinds, accounts with their own noise, and 100 real changes for every 60 mistakes. Average of its 20 test files, 500 lines each:
+
+| Version | F1 | Errors found | False flags for each file |
+|---|---|---|---|
+| 1.2.0 | 0.542 | 51% | 21.7 |
+| 1.3.0 | 0.778 | 87% | 22.1 |
+
+```
+python bench/budget_errors.py --lab ../browser-lab-runner
+```
+
+Found by kind in 1.3.0: sign flipped, year in one month and months shifted 100%, typed in lakh 99%, extra and missing zero 96%, line pasted twice 64%, digits swapped 42%. More than half of the false flags are one-time costs that are taken for an extra zero.
+
+The benchmark data was written by the author of this checker, and the four checks were added after its first result. The limits were chosen on its practice files and on other seeds of the demo. The test files were scored once for each version.
+
 ## Documentation
 
 `docs/guide.md` covers the input format, options, Python use, how to read the output, how the checks work and how to tune the limits.
@@ -105,7 +133,7 @@ pip install -r requirements-dev.txt
 python -m pytest -q
 ```
 
-`tests/test_check.py` covers each check. `tests/test_independent.py` was written against this README rather than the code, and covers cases the demo does not produce: a file built with one flat uplift, new lines with no last year, credit lines stored as negatives, Excel CSV files, blank keys, quarterly data, empty files, row order and step changes.
+`tests/test_check.py` covers the first checks and `tests/test_line_mistakes.py` the four of 1.3.0, with cases that must not be flagged. `tests/test_independent.py` was written against this README rather than the code, and covers cases the demo does not produce: a file built with one flat uplift, new lines with no last year, credit lines stored as negatives, Excel CSV files, blank keys, quarterly data, empty files, row order and step changes.
 
 ## Background
 

@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.3.0 (25 Dec 2026)
+
+- New check: Possible swapped digits (Error). A month that does not fit its line, and does when two neighbouring digits change places. It uses the usual movement of the account, so a noisy account needs a larger jump.
+- New check: Possible months shifted (Error). The first month is empty and all later ones are filled, when last year had every month.
+- New check: Possible wrong unit (Error). The whole line is about 100 or 1,000 times too small or too large.
+- New check: Same numbers as another line (Error, or Warning without last year). The line that fits last year worse is reported, with the name of the other one.
+- Change: a line with one of these errors is reported once. Its month flags and, for a wrong unit or a copy, its annual change are left out. In 1.2.0 a line typed in lakh was only an Info note.
+- New `bench/budget_errors.py`: scores the checker on a public benchmark with eight kinds of mistakes. F1 goes from 0.542 to 0.778.
+- Cost: more clean lines are flagged when the data is very noisy (37 in place of 10 of 20,000 at 20% noise), and a run takes about 1.6 times as long.
+
 ## 1.2.0 (17 Dec 2026)
 
 - New `tests/test_independent.py`: 50 tests written against the README, not the code. They found four bugs, fixed here.

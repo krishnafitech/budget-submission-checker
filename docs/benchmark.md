@@ -1,6 +1,6 @@
 # Benchmark report
 
-Version 1.2.0. Seeds 1-100. Each seed builds 40 cost centers x 6 accounts x 12 months (240 lines, 2,880 rows) and plants 40 errors, 10 of each type, on 40 different lines. That gives 4,000 planted errors and 20,000 clean lines in total.
+Version 1.3.0. Seeds 1-100. Each seed builds 40 cost centers x 6 accounts x 12 months (240 lines, 2,880 rows) and plants 40 errors, 10 of each type, on 40 different lines. That gives 4,000 planted errors and 20,000 clean lines in total.
 
 All data is synthetic. These figures show how the checks behave on known errors. They do not predict results on a given company's data.
 
@@ -31,13 +31,13 @@ Extra noise multiplies every budget cell by a random factor around 1 with the gi
 | 0% | This checker | 4,000 | 4,000 | 100.0% | 0 of 20,000 |
 | 0% | Fixed 5x rule | 4,000 | 4,000 | 100.0% | 0 of 20,000 |
 | 0% | Plain z-score | 4,000 | 4,000 | 100.0% | 0 of 20,000 |
-| 10% | This checker | 4,000 | 4,000 | 100.0% | 0 of 20,000 |
+| 10% | This checker | 4,000 | 4,000 | 100.0% | 2 of 20,000 |
 | 10% | Fixed 5x rule | 4,000 | 4,000 | 100.0% | 0 of 20,000 |
 | 10% | Plain z-score | 4,000 | 4,000 | 100.0% | 0 of 20,000 |
-| 20% | This checker | 4,000 | 3,979 | 99.5% | 10 of 20,000 |
+| 20% | This checker | 4,000 | 3,979 | 99.5% | 37 of 20,000 |
 | 20% | Fixed 5x rule | 4,000 | 3,994 | 99.9% | 10 of 20,000 |
 | 20% | Plain z-score | 4,000 | 3,999 | 100.0% | 165 of 20,000 |
-| 30% | This checker | 4,000 | 3,871 | 96.8% | 840 of 20,000 |
+| 30% | This checker | 4,000 | 3,874 | 96.9% | 891 of 20,000 |
 | 30% | Fixed 5x rule | 4,000 | 3,947 | 98.7% | 786 of 20,000 |
 | 30% | Plain z-score | 4,000 | 3,981 | 99.5% | 1,435 of 20,000 |
 
@@ -59,13 +59,13 @@ The baselines flag the step-change lines as errors, month by month. The checker 
 
 ## 4. Run time
 
-Best of three runs of `check()` on one machine (Python 3.13.18, pandas 3.1.2, numpy 2.5.5).
+Best of three runs of `check()` on one machine (Python 3.13.18, pandas 3.0.5, numpy 2.5.3).
 
 | Rows | Seconds |
 |---|---|
-| 2,880 | 0.06 |
-| 72,000 | 1.24 |
-| 144,000 | 2.45 |
+| 2,880 | 0.11 |
+| 72,000 | 1.97 |
+| 144,000 | 3.97 |
 
 ## 5. Cases covered by tests
 
