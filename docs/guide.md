@@ -19,7 +19,7 @@ Notes:
 - Spaces around codes are removed before the checks, so `CC01` and ` CC01 ` are the same key.
 - A CSV saved from Excel as "CSV UTF-8" works.
 - Extra columns are kept out of the checks and do not need to be removed.
-- Without `Prior`, only the blank, number, duplicate, missing cost center and year-in-one-month checks run.
+- Without `Prior`, only the blank, number, duplicate, missing cost center, year-in-one-month and same-numbers checks run.
 - Most planning tools can export a sheet in this shape, or as a grid with months as columns that can be unpivoted to it.
 
 ## 2. Run it
@@ -75,13 +75,18 @@ Exit codes: 0 no Errors, 1 Errors found, 2 input problem (missing file or column
    - 5x to 20x the usual level: Possible extra zero (Error)
    - 1/20 to 1/5 of the usual level: Possible missing zero (Error)
    - In line with the line's other months: the whole line moved, so no month flag. The line check reports it once as Large annual change.
-   - Anything else: Unusual change vs last year (Warning)
+   - Anything else that is far away: Unusual change vs last year (Warning)
 
 The median and MAD are not moved by a few wrong cells, so a single x10 typo does not hide itself or others.
+
+Swapped digits work on their own. A month is a candidate when it is more than `swap_limit` (5) times the usual movement of its account away from its line's level. It is reported when changing the places of two neighbouring digits brings it within `swap_fit` (1) times that movement. Such a month gets no other month flag.
 
 Line checks:
 
 - Year in one month: one month holds 80% or more of the line, the line has 6 or more months, and last year no month held more than 30% (or the line has no last year).
+- Months shifted: the first month is 0, all later months are filled, and last year had every month. Needs periods that sort as text, such as `2027-01`.
+- Wrong unit: the line's usual ratio to last year is about 1/1,000, 1/100, 100 or 1,000 times that of the file, give or take a factor of 2.5. Needs 6 months with last year values.
+- Same numbers: all months are equal to another line, with at least 6 months filled. With last year, the line that fits worse is an Error. When both fit, nothing is reported. Without last year, the second line is a Warning, unless the months are flat.
 - Empty line: no budget on a line that had spend last year.
 - Large annual change: the line total moves more than 50% against last year.
 
@@ -94,6 +99,9 @@ All limits are in `Settings` in `budget_check/core.py`:
 | z_limit | 4.0 | Month z-score limit |
 | zero_band_low, zero_band_high | 5.0, 20.0 | Band for extra zero and missing zero |
 | min_spread | 0.05 | Floor for the robust spread |
+| swap_limit, swap_fit | 5.0, 1.0 | How far off a month must be, and how well the swapped number must fit |
+| unit_factors, unit_tolerance | (100, 1000), 2.5 | Which factors count as another unit, and how close |
+| copy_margin | 0.2 | How much worse than its twin a copied line must fit last year |
 | one_month_share | 0.8 | Share of the year in one month that is flagged |
 | prior_spread_share | 0.3 | Last year's largest month share below which year-in-one-month runs |
 | line_change_limit | 0.5 | Annual change that is reported as Info |
